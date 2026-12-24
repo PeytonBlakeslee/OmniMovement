@@ -12,6 +12,8 @@ from __future__ import annotations
 import math
 import time
 
+from . import fields
+
 
 class HeldInputHandoff:
     def __init__(self, *, key_down=None, controller_forward=None):
@@ -134,7 +136,6 @@ class HeldInputHandoff:
         self.bound = None
         self.synthetic = False
         self.synthetic_kind = None
-        self.synthetic_value = 0.0
         # Each property is independent: (original, last value written).
         # No strong PlayerInput/UObject references are retained.
         self._axis_owners = {}
@@ -142,7 +143,6 @@ class HeldInputHandoff:
         self.last_sample_at = -1.0
         self.last_source = 'none'
         self.last_physical = 0.0
-        self.last_error = ''
 
     def _w_bound(self, pi):
         if self.bound is None:
@@ -173,12 +173,11 @@ class HeldInputHandoff:
                     keys = sample()
                 if bound and (keys[0] if keys is not None else self.key_down(0x57)):
                     return 'keyboard', 1.0
-        except Exception as e:
-            self.last_error = 'keyboard-' + type(e).__name__
+        except Exception:
+            pass
         try:
             ly = None if self.controller_forward is None else self.controller_forward()
-        except Exception as e:
-            self.last_error = 'xinput-' + type(e).__name__
+        except Exception:
             ly = None
         if ly is not None:
             if ly > 0.40:
@@ -207,7 +206,6 @@ class HeldInputHandoff:
         self.synthetic = bool(self._axis_owners)
         if not self.synthetic:
             self.synthetic_kind = None
-            self.synthetic_value = 0.0
             self._pending_recovery = False
 
     def _release_owned(self, pi):
@@ -223,8 +221,7 @@ class HeldInputHandoff:
             original, injected = owner
             try:
                 current = self._axis(pi, prop)
-            except Exception as exc:
-                self.last_error = "axis-restore-read-" + type(exc).__name__
+            except Exception:
                 continue
             if not self._matches(current, injected):
                 # Another owner or the engine already replaced our write.
@@ -232,13 +229,12 @@ class HeldInputHandoff:
                 continue
             try:
                 setattr(pi, prop, original)
-            except Exception as exc:
-                self.last_error = "axis-restore-write-" + type(exc).__name__
+            except Exception:
+                pass
             # A write may commit before raising. Only verified readback counts.
             try:
                 after = self._axis(pi, prop)
-            except Exception as exc:
-                self.last_error = "axis-restore-check-" + type(exc).__name__
+            except Exception:
                 continue
             if self._matches(after, original):
                 self._axis_owners.pop(prop, None)
@@ -281,7 +277,7 @@ class HeldInputHandoff:
         """Check the game's local input mode and the same focus guard as travel."""
         focused = getattr(self.key_down, "focused", None)
         try:
-            return bool(focused is not None and focused() and pi.bUsingGamepad)
+            return bool(focused is not None and focused() and fields.uses_gamepad(pi))
         except Exception:
             return False
 
@@ -328,8 +324,7 @@ class HeldInputHandoff:
                 if self._axis(pi, prop) != original:
                     raise RuntimeError("native input changed during activation handoff")
                 self._write_axis(pi, prop, value, original)
-        except Exception as exc:
-            self.last_error = "activation-axis-write-" + type(exc).__name__
+        except Exception:
             self._pending_recovery = not self._release_owned(pi)
             return False
         # The normal input pipeline consumes these per-frame scalars after
@@ -370,8 +365,7 @@ class HeldInputHandoff:
         try:
             base = self._sample_axis(pi, 'aBaseY')
             raw = self._sample_axis(pi, 'RawJoyUp')
-        except Exception as exc:
-            self.last_error = 'axis-read-' + type(exc).__name__
+        except Exception:
             return False
         finally:
             self._update_ownership()
@@ -392,12 +386,10 @@ class HeldInputHandoff:
             self._write_axis(pi, 'aBaseY', physical, base)
             # The first reflected setter can change the other axis.
             self._write_axis(pi, 'RawJoyUp', physical, self._axis(pi, 'RawJoyUp'))
-        except Exception as exc:
-            self.last_error = 'axis-write-' + type(exc).__name__
+        except Exception:
             self._pending_recovery = not self._release_owned(pi)
             return False
 
         self._update_ownership()
         self.synthetic_kind = source if self.synthetic else None
-        self.synthetic_value = physical if self.synthetic else 0.0
         return self.synthetic

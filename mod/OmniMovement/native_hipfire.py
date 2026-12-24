@@ -18,8 +18,7 @@ CAN_CONTINUE_SPRINTING = "WillowGame.WillowPlayerPawn:CanContinueSprinting"
 CAN_SPRINT = "WillowGame.WillowPlayerPawn:CanSprint"
 BL2_SCRIPT_TARRAY_OFFSET = 0x54
 
-# v0.15.8 captured the exact live Script sizes on the user's BL2/unrealsdk build.
-# They are larger than the serialized UE Explorer streams because runtime object
+# Exact sizes of the scripts in memory. They are larger than the serialized UE Explorer streams because runtime object
 # references expand from 4 to 8 bytes.
 RUNTIME_SIZES = {
     CAN_CONTINUE_SPRINTING: 347,
@@ -27,7 +26,7 @@ RUNTIME_SIZES = {
 }
 
 # Immediately before the main-hand IsFiring() context expression in both live
-# functions. This sequence is identical in the two runtime captures.
+# functions. The sequence is the same in both.
 TARGET_PREFIX = bytes.fromhex("84 72 50 03 00 00 00 2A 16 18 3E 00 81 84")
 TARGET_SUFFIX = bytes.fromhex("18 1C 00 19 50")
 
@@ -96,7 +95,6 @@ class NativeHipFirePatch:
     """Own validated sprint-fire patches, including optional sprint entry."""
 
     def __init__(self):
-        self.script_array_offset = None
         self.patched = False
         self.start_while_firing = False
         self.last_error = None
@@ -263,10 +261,7 @@ class NativeHipFirePatch:
         self.last_error = None
         try:
             self._init_winapi()
-            # Preserve the original zero-argument continuation-only contract;
-            # existing ownership mocks and downstream callers rely on it.
-            located = (self._locate_all(True) if start_while_firing
-                       else self._locate_all())
+            located = self._locate_all(start_while_firing)
             if any(item[4] for item in located):
                 raise RuntimeError("native hip-fire bytes already patched by another owner")
 
@@ -280,7 +275,6 @@ class NativeHipFirePatch:
                 if self._read(ptr + expr_off, RUNTIME_EXPR_LEN) != PATCH_EXPR:
                     raise RuntimeError(path + " native hip-fire write verification failed")
 
-            self.script_array_offset = BL2_SCRIPT_TARRAY_OFFSET
             self.start_while_firing = start_while_firing
             self.patched = True
             return True
@@ -300,7 +294,6 @@ class NativeHipFirePatch:
         if not self._owned:
             self.patched = False
             self.start_while_firing = False
-            self.script_array_offset = None
             return True
         try:
             self._init_winapi()
@@ -319,7 +312,6 @@ class NativeHipFirePatch:
                         "owned patch (partial write or foreign edit); restart required"
                     )
             self._owned = []
-            self.script_array_offset = None
             self.patched = False
             self.start_while_firing = False
             return True

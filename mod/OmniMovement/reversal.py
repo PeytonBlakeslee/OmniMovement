@@ -41,8 +41,8 @@ class Reversal:
         previous_side = self.previous_side
         old_magnitude_sq = self.previous_strength
 
-        # The old observer treated a >50% magnitude drop as a release. Squared
-        # magnitudes preserve the same threshold without sqrt/division each frame.
+        # A drop to less than half the magnitude is a release. Compared squared,
+        # which avoids a square root each frame.
         release = (
             old_magnitude_sq is not None
             and magnitude_sq < old_magnitude_sq * 0.25

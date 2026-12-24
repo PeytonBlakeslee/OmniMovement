@@ -3,7 +3,7 @@ from __future__ import annotations
 
 
 class RecoveryBudget:
-    __slots__ = ("active", "started", "last", "eligible", "ready", "result")
+    __slots__ = ("active", "started", "last", "eligible", "ready")
     ACTIVE_LIMIT = 24.0
     WALL_LIMIT = 120.0
 
@@ -11,7 +11,6 @@ class RecoveryBudget:
         self.active = False
         self.started = self.last = self.eligible = 0.0
         self.ready = False
-        self.result = "not-started"
 
     def start(self, now):
         if self.active:
@@ -20,7 +19,6 @@ class RecoveryBudget:
         self.started = self.last = float(now)
         self.eligible = 0.0
         self.ready = False
-        self.result = "running"
         return True
 
     def sample(self, now, ready):
@@ -40,21 +38,9 @@ class RecoveryBudget:
         # Existing retry state uses zero as an unset timestamp.
         return 1.0 + self.eligible
 
-    def expiration(self, now):
-        if not self.active:
-            return None
-        if float(now) - self.started >= self.WALL_LIMIT:
-            return "overall-timeout"
-        if self.eligible >= self.ACTIVE_LIMIT:
-            return "eligible-time-exhausted"
-        return None
+    def expired(self, now):
+        return self.active and (float(now) - self.started >= self.WALL_LIMIT
+                                or self.eligible >= self.ACTIVE_LIMIT)
 
-    def finish(self, reason):
-        if self.active:
-            self.result = reason
+    def finish(self):
         self.active = self.ready = False
-
-    def status(self):
-        return {"active": self.active, "result": self.result,
-                "eligible_seconds": self.eligible, "active_limit": self.ACTIVE_LIMIT,
-                "wall_limit": self.WALL_LIMIT}

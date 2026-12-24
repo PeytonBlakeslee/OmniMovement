@@ -1,6 +1,8 @@
 """Owned first-person sprint/fire posture changes with no permanent tick."""
 import unrealsdk
 
+from . import fields
+
 DUAL_FIRE_RELEASE_DELAY = 0.10
 
 
@@ -9,14 +11,14 @@ DUAL_FIRE_RELEASE_DELAY = 0.10
 # excluding every character with an active ability or naming one skill class.
 
 def on_foot(pawn, player_input):
-    context = str(player_input.CurrentInputContextName)
+    context = str(fields.get_context(player_input))
     if context == "DefaultOnFoot":
         return True
     if context != "DeathTrap":
         return False
     # Keep the existing special on-foot input context, without requiring one
     # concrete action-skill class. Actual cast/firing guards remain upstream.
-    return pawn.MyActionSkill is not None
+    return fields.action_skill(pawn) is not None
 
 
 def firing_pose_context(pc, pawn, player_input):
@@ -36,13 +38,13 @@ def firing_pose_context(pc, pawn, player_input):
     if on_foot(pawn, player_input):
         return True
     try:
-        if pawn.MyActionSkill is None:
+        if fields.action_skill(pawn) is None:
             return False
-        context = str(player_input.CurrentInputContextName)
-        player_class = None if pc is None else pc.PlayerClass
+        context = str(fields.get_context(player_input))
+        player_class = None if pc is None else fields.class_definition(pc)
         if not context or player_class is None:
             return False
-        return any(str(item.ContextName) == context for item in player_class.InputContexts)
+        return fields.declares_context(player_class, context)
     except Exception:
         # Fail closed for missing metadata, vehicles, unrecognized or damaged
         # input contexts. No character-name exceptions or global state edits.
@@ -82,7 +84,7 @@ class FirePose:
         self.target = None
         self.last_fire = -1.0
 
-        # v0.15.26: while sprint-fire owns the local first-person presentation,
+        # While sprint-fire owns the local first-person presentation,
         # redirect only this pawn's arms-tree branches which can replace the
         # standing/fire posture. Native sprint/falling state remains untouched.
         # A structural alias is one individually owned parent/child link. Store
@@ -316,8 +318,8 @@ class FirePose:
     def _ensure_aliases(self, pawn, node):
         """Make native sprint/falling selectors resolve to the firing-safe base.
 
-        Probe v0.15.25 proved two independent native selectors overwrite the
-        old TargetWeight-only workaround:
+        Two independent native selectors overwrite a change that only sets
+        TargetWeight:
           * WillowAnimNode_Falling selects Jump_Start/Idle/End while airborne.
           * when it returns to Pass Thru after landing, AnimNodeBlendByPosture
             re-selects its native Sprint child because ActiveChildIndex remains 2.
@@ -389,8 +391,8 @@ class FirePose:
 
     def update(self, pc, *, eligible, firing, now):
         """Update only when a fire event/release boundary needs posture work."""
-        pawn = None if pc is None else pc.Pawn
-        weapon = None if pawn is None else pawn.Weapon
+        pawn = None if pc is None else fields.get_pawn(pc)
+        weapon = None if pawn is None else fields.get_weapon(pawn)
         if not eligible or pawn is None or weapon is None:
             self.restore()
             return
@@ -410,8 +412,7 @@ class FirePose:
             return
 
         if target == 0:
-            # This is the important v0.15.26 change. It survives native
-            # animation evaluation instead of trying to overwrite it afterwards.
+            # Survives native animation evaluation, unlike weights alone.
             self._ensure_aliases(pawn, node)
         else:
             self._release_aliases(node)
@@ -469,7 +470,7 @@ class AdaptiveFirePose:
     """Preserve the stable single-node path; safely cover parallel arm branches.
 
     BL2's two-weapon first-person animation trees may contain more than one
-    posture node. The historic unique-node resolver intentionally fails closed
+    posture node. The unique-node resolver intentionally fails closed
     in that case, leaving native Sprint animations to play over firing. Only
     when the stable resolver finds no node, independently prove each candidate
     has the exact known posture signature, its own Sprint sequence, and one
@@ -486,7 +487,6 @@ class AdaptiveFirePose:
         self._retired_aliases = ()  # Weak-link cleanup survivors from old branches.
         self._keys = ()
         self._last_context = None
-        self.fallback_status = "not-needed"
 
     @property
     def aliases_active(self):
@@ -539,17 +539,16 @@ class AdaptiveFirePose:
         self._primary.restore()
         self._clear_branches()
         self._last_context = None
-        self.fallback_status = "restored"
 
     def _candidate_nodes(self, pawn):
         arms = pawn.Arms
         animations = None if arms is None else arms.Animations
         if animations is None:
-            return (), "missing-arms-tree"
+            return ()
         try:
             ticks = tuple(animations.AnimTickArray)
         except Exception:
-            return (), "unreadable-arms-tree"
+            return ()
         posture_count = 0
         valid = []
         profiles = []
@@ -570,12 +569,10 @@ class AdaptiveFirePose:
                     continue
 
                 # Most characters have one ordinary Sprint sequence. The
-                # Salvador/Mercenary first-person tree observed in BL2 has a
-                # *paired* arrangement instead:
-                #   posture #9  : WillowAnimNode_Condition (single-hand)
-                #   posture #10 : Sprint_DualWield (dual-hand)
-                # The project source also confirms its dedicated MercHands tree
-                # and DualWieldSwitch. Never accept either unusual leaf alone.
+                # Salvador/Mercenary first-person tree has a *paired* one instead:
+                #   WillowAnimNode_Condition (single-hand)
+                #   Sprint_DualWield (dual-hand)
+                # Never accept either unusual leaf alone.
                 profile = None
                 if str(getattr(sprint, "AnimSeqName", "")) == "Sprint":
                     profile = "stock"
@@ -611,23 +608,21 @@ class AdaptiveFirePose:
             except Exception:
                 continue
 
-        status = "posture=%d;verified=%d" % (posture_count, len(valid))
         if len(valid) not in (1, 2):
-            return (), status
+            return ()
         if any(profile != "stock" for profile in profiles):
             # This exception is intentionally *pair-validated*. Salvador's
             # custom condition node could guard skill/movement states and must
             # not be altered in an unknown or only partially loaded tree.
             if (posture_count != 2 or len(valid) != 2
                     or set(profiles) != {"mercenary-condition", "mercenary-dual"}):
-                return (), status + ";mercenary-incomplete"
-            return tuple(valid), status + ";mercenary-paired"
+                return ()
+            return tuple(valid)
         if len(valid) == 1 and posture_count == 1:
-            # Preserve the old unique-node requirement; the primary resolver
+            # Preserve the unique-node requirement; the primary resolver
             # is authoritative for ordinary one-posture trees.
-            return (), "single-posture-unresolved"
-        return tuple(valid), status
-
+            return ()
+        return tuple(valid)
 
     def update(self, pc, *, eligible, firing, now):
         self._drain_retired_aliases()
@@ -635,7 +630,7 @@ class AdaptiveFirePose:
         # changing the main-hand weapon. A context boundary is an event-time
         # opportunity to relinquish the old graph before selecting a new one.
         try:
-            context = str(pc.PlayerInput.CurrentInputContextName)
+            context = str(fields.get_context(fields.get_input(pc)))
         except Exception:
             context = None
         if self._last_context is not None and context != self._last_context:
@@ -644,11 +639,10 @@ class AdaptiveFirePose:
         if not eligible:
             self.restore()
             self._last_context = context
-            self.fallback_status = "ineligible"
             return
 
-        pawn = None if pc is None else pc.Pawn
-        weapon = None if pawn is None else pawn.Weapon
+        pawn = None if pc is None else fields.get_pawn(pc)
+        weapon = None if pawn is None else fields.get_weapon(pawn)
         # A live fallback has already redirected the Sprint links to Standing.
         # Re-running discovery against those owned edits would see zero original
         # Sprint nodes and immediately undo the fix on the second firing event.
@@ -667,34 +661,25 @@ class AdaptiveFirePose:
             if branches_ok:
                 for branch in self._branches:
                     branch.update(pc, eligible=True, firing=firing, now=now)
-                self.fallback_status = (
-                    "parallel-branches-cached;aliases-active"
-                    if self.aliases_active else "parallel-branches-cached;aliases-inactive"
-                )
                 return
             self._clear_branches()
 
         self._primary.update(pc, eligible=eligible, firing=firing, now=now)
         if self._primary.node is not None:
             self._clear_branches()
-            self.fallback_status = "stable-single"
             return
         if pawn is None or weapon is None:
             self._clear_branches()
-            self.fallback_status = "missing-pawn-or-weapon"
             return
         if self._primary._alias_links or any(
                 branch._alias_links for branch in self._retired_aliases):
-            self.fallback_status = "pending-alias-restoration"
             return  # Do not layer new graph edits over unresolved old ownership.
-        candidates, status = self._candidate_nodes(pawn)
-        self.fallback_status = status
+        candidates = self._candidate_nodes(pawn)
         blocked = {branch._alias_blocked_node_address
                    for branch in self._retired_aliases
                    if branch._alias_blocked_node_address is not None}
         if any(FirePose._alias_address(candidate) in blocked
                for candidate in candidates):
-            self.fallback_status += ";foreign-alias-owner"
             return  # Preserve an external edit on this exact live branch.
         if not candidates:
             self._clear_branches()
@@ -704,7 +689,6 @@ class AdaptiveFirePose:
                     *(int(item._get_address()) for item in candidates))
         except Exception:
             self._clear_branches()
-            self.fallback_status = "invalid-branch-identity"
             return
         if keys != self._keys:
             self._clear_branches()
@@ -712,7 +696,3 @@ class AdaptiveFirePose:
             self._keys = keys
         for branch in self._branches:
             branch.update(pc, eligible=True, firing=firing, now=now)
-        if self.aliases_active:
-            self.fallback_status += ";aliases-active"
-        else:
-            self.fallback_status += ";aliases-unavailable"
