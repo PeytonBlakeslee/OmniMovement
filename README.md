@@ -1,6 +1,10 @@
 ![OmniMovement](assets/banner.svg)
 
+[![Latest release](https://img.shields.io/github/v/release/PeytonBlakeslee/OmniMovement?label=release)](https://github.com/PeytonBlakeslee/OmniMovement/releases/latest) ![Games: Borderlands 2 and The Pre-Sequel](https://img.shields.io/badge/games-BL2%20%7C%20TPS-orange) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 Sprint in any direction in Borderlands 2 and Borderlands: The Pre-Sequel, keep sprinting while you shoot, and tune how sprinting feels.
+
+**[Download](https://github.com/PeytonBlakeslee/OmniMovement/releases/latest)** · [Installation](#installation) · [User guide](mod/OmniMovement/README.md) · [Report a problem](https://github.com/PeytonBlakeslee/OmniMovement/issues)
 
 ## Features
 
@@ -22,7 +26,17 @@ You need the [Willow2 Mod Manager](https://bl-sdk.github.io/willow2-mod-db/) for
 
 Versions before 2.6.0 are ZIP files instead; extract those into `sdk_mods`. GitHub's own "Source code" downloads can't be installed.
 
-## Settings and help
+## Main settings
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Omnidirectional Sprint | On | Sprint in any direction. |
+| Sprint Assist | On | The Sprint button switches between walking and sprinting. |
+| Sprint While Hip-Firing | On | Shooting from the hip does not stop your sprint. |
+| Crosshair While Sprinting | On | Keeps the weapon's crosshair on screen. |
+| Precision Sprint | On | Tilting the stick part of the way sprints more slowly. |
+| Direction Changes | Vanilla | How quickly you turn around. Borderlands 2 only. |
+| Coyote Time | On | You can still jump just after running off a ledge. Borderlands 2 only. |
 
 The [user guide](mod/OmniMovement/README.md) explains every setting and what to do when something goes wrong.
 
