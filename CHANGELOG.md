@@ -7,7 +7,7 @@ Changes since 1.2.0.
 One package for Borderlands 2 and The Pre-Sequel. Your settings are kept.
 
 ### Install
-- The mod is now a single `OmniMovement.sdkmod` file. **Delete the old `sdk_mods/OmniMovement` folder**, or the game keeps loading the old version.
+- Available as a single `OmniMovement.sdkmod` file, or as a ZIP with the mod's folder. Use only one. **Delete the old `sdk_mods/OmniMovement` folder first**, or the game may keep loading the old version.
 
 ### New
 - The Pre-Sequel is supported: sprinting in any direction, Sprint Assist, sprinting while firing, crosshair, walking accuracy and Precision Sprint. Direction Changes and Coyote Time are Borderlands 2 only.

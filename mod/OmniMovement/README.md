@@ -7,13 +7,15 @@ Sprint in any direction in Borderlands 2 and Borderlands: The Pre-Sequel, keep s
 You need the [Willow2 Mod Manager](https://bl-sdk.github.io/willow2-mod-db/) for your game.
 
 1. Close the game.
-2. Delete the `sdk_mods/OmniMovement` folder if you have an older version. This matters: the game would keep loading that folder instead of the new file. Your settings are stored separately and are kept.
-3. Download `OmniMovement.sdkmod` from the [Releases page](https://github.com/PeytonBlakeslee/OmniMovement/releases) and put it in the game's `sdk_mods` folder. Do not unzip it.
+2. If you have an older version, delete the `OmniMovement` folder and `OmniMovement.sdkmod` from `sdk_mods`, whichever you have. Your settings are stored separately and are kept.
+3. Download **one** of these from the [Releases page](https://github.com/PeytonBlakeslee/OmniMovement/releases). Both contain the same mod:
+   - **`OmniMovement.sdkmod`** (recommended): put the file in the game's `sdk_mods` folder. Do not unzip it.
+   - **ZIP**, the folder version: extract it into `sdk_mods`, so that `sdk_mods/OmniMovement/__init__.py` exists.
 4. Start the game and open the Mods menu. Enable OmniMovement if it isn't already.
 
-Versions before 2.6.0 are ZIP files instead; extract those into `sdk_mods`. GitHub's own "Source code" downloads can't be installed.
+Do not install both: the game would only load the folder. Versions before 2.6.0 only come as a ZIP. GitHub's own "Source code" downloads can't be installed.
 
-To uninstall, close the game and delete `OmniMovement.sdkmod`. The mod never changes game files on disk.
+To uninstall, close the game and delete `OmniMovement.sdkmod` or the `OmniMovement` folder from `sdk_mods`. The mod never changes game files on disk.
 
 ## How it plays
 
