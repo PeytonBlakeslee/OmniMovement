@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.1
+
+In Borderlands 2, closing Pause on foot restores Coyote Time for the next ledge. Another player's sprint ending no longer resets your Precision Sprint speed.
+
 ## 2.6.0
 
 Changes since 1.2.0.

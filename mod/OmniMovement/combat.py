@@ -242,8 +242,7 @@ def combat_tail_matches(pc, pawn):
 
 def stop_combat_fire_tail():
     S.combat_fire_tail = None
-    hooks.set_hook("combat-fire-tail", False, PLAYER_TICK, Type.POST_UNCONDITIONAL,
-              combat_fire_tail_tick)
+    hooks.remove("combat-fire-tail")
 
 
 def combat_fire_tail_tick(obj, args, ret, func):

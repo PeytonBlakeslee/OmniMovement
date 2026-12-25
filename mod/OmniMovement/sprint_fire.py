@@ -112,7 +112,7 @@ def sync_fire_hooks(enable):
         # tracked by the cheap StartFire/StopFire boundary hooks so Sprint Assist
         # can recover correctly even if sprint ends while the trigger is held.
         S.hip_hooks_until = 0.0
-        hooks.set_hook("hip-cleanup", False, PLAYER_TICK, Type.POST_UNCONDITIONAL, hip_cleanup_tick)
+        hooks.remove("hip-cleanup")
 
 
 def sync_fire_input_hooks(enable):
@@ -127,13 +127,7 @@ def sync_fire_input_hooks(enable):
 
 
 def stop_fire_state_recovery():
-    hooks.set_hook(
-        "fire-state-recovery",
-        False,
-        PLAYER_TICK,
-        Type.POST_UNCONDITIONAL,
-        fire_state_recovery_tick,
-    )
+    hooks.remove("fire-state-recovery")
 
 
 def weapons_still_firing(pc):
@@ -217,15 +211,7 @@ def weapon_firing_ended(obj, args, ret, func):
 def sync_weapon_firing_end_hook(enable):
     enable = bool(enable and S.active and cfg.assist)
     if not enable:
-        current = S.hooks.get("weapon-firing-end")
-        if current is not None:
-            hooks.set_hook(
-                "weapon-firing-end",
-                False,
-                current[0],
-                current[1],
-                weapon_firing_ended,
-            )
+        hooks.remove("weapon-firing-end")
         S.weapon_firing_end_available = False
         stop_fire_state_recovery()
         return
@@ -326,8 +312,7 @@ def update_fire_pose(pc, *, firing, now, interrupted=None, zoomed=None):
 
 def stop_pose_reload_retry():
     S.pose_reload_retry = 0
-    hooks.set_hook("pose-reload-retry", False, PLAYER_TICK, Type.POST_UNCONDITIONAL,
-              pose_reload_retry_tick)
+    hooks.remove("pose-reload-retry")
 
 
 def pose_reload_retry_tick(obj, args, ret, func):
@@ -411,7 +396,7 @@ def hip_cleanup_tick(obj, args, ret, func):
     # If another fire press happened before the release blend completed, the
     # StartFire event owns the pose again and no cleanup tick is needed.
     if pose_fire_requested():
-        hooks.set_hook("hip-cleanup", False, PLAYER_TICK, Type.POST_UNCONDITIONAL, hip_cleanup_tick)
+        hooks.remove("hip-cleanup")
         return
 
     now = float(fields.world_time(fields.get_world(pc)))
@@ -424,7 +409,7 @@ def hip_cleanup_tick(obj, args, ret, func):
         return
 
     if not S.pose_release_at and not S.hip_hooks_live:
-        hooks.set_hook("hip-cleanup", False, PLAYER_TICK, Type.POST_UNCONDITIONAL, hip_cleanup_tick)
+        hooks.remove("hip-cleanup")
 
 
 def schedule_hip_cleanup():
@@ -439,8 +424,7 @@ def schedule_hip_cleanup():
 
 def stop_sprint_fire_entry():
     S.sprint_fire_entry_remaining = 0
-    hooks.set_hook("sprint-fire-entry", False, PLAYER_TICK,
-              Type.POST_UNCONDITIONAL, sprint_fire_entry_tick)
+    hooks.remove("sprint-fire-entry")
 
 
 def sprint_fire_entry_tick(obj, args, ret, func):

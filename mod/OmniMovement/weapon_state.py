@@ -223,7 +223,7 @@ def install_weapon_state_hooks():
         hooks.set_optional_hook("offhand-equip-fire", True, equip_end[0], Type.PRE,
                            offhand_equip_pending_fire)
     else:
-        hooks.set_hook("offhand-equip-fire", False, "", Type.PRE, offhand_equip_pending_fire)
+        hooks.remove("offhand-equip-fire")
     if "weapon-equip-begin" in S.hooks:
         post = hooks.set_optional_hook("equip-sprint-post", True, WEAPON_BRINGUP,
                                   Type.POST, equip.bringup_post)
@@ -239,25 +239,13 @@ def install_weapon_state_hooks():
 
 def remove_weapon_state_hooks():
     equip.clear_equip_sprint_handoffs()
-    hooks.set_hook("offhand-equip-fire", False, "", Type.PRE, offhand_equip_pending_fire)
+    hooks.remove("offhand-equip-fire")
     equip.sync_drop_sprint_hooks(False)
-    hooks.set_hook("equip-sprint-context-pre", False, SET_INPUT_CONTEXT,
-              Type.PRE, equip.context_pre)
-    hooks.set_hook("equip-sprint-pre", False, WEAPON_BRINGUP, Type.PRE, equip.bringup_pre)
-    hooks.set_hook("equip-sprint-post", False, WEAPON_BRINGUP, Type.POST, equip.bringup_post)
-    for tag, candidates, is_begin in WEAPON_STATE_PATHS:
-        callback = (weapon_equip_begin if tag == "equip-begin" else
-                    weapon_equip_end if tag == "equip-end" else
-                    weapon_transition_begin if is_begin else weapon_transition_end)
-        current = S.hooks.get("weapon-" + tag)
-        if current is not None:
-            hooks.set_hook(
-                "weapon-" + tag,
-                False,
-                current[0],
-                current[1],
-                callback,
-            )
+    hooks.remove("equip-sprint-context-pre")
+    hooks.remove("equip-sprint-pre")
+    hooks.remove("equip-sprint-post")
+    for tag, _, _ in WEAPON_STATE_PATHS:
+        hooks.remove("weapon-" + tag)
     S.weapon_state_events_complete = False
     S.weapon_transition_addresses.clear()
     S.weapon_transition_refs.clear()

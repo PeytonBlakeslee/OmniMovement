@@ -25,13 +25,7 @@ def is_doppelganger_pc(pc):
 
 def stop_deathtrap_recovery():
     S.deathtrap_recovery_ready_at = 0.0
-    hooks.set_hook(
-        "deathtrap-recovery",
-        False,
-        PLAYER_TICK,
-        Type.POST_UNCONDITIONAL,
-        deathtrap_recovery_tick,
-    )
+    hooks.remove("deathtrap-recovery")
 
 
 def schedule_deathtrap_recovery(pc=None):

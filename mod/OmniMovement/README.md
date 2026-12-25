@@ -1,4 +1,4 @@
-# OmniMovement 2.6.0
+# OmniMovement 2.6.1
 
 Sprint in any direction in Borderlands 2 and Borderlands: The Pre-Sequel, keep sprinting while you shoot, and tune how sprinting feels.
 

@@ -10,7 +10,7 @@ from unrealsdk.hooks import Block, Type
 from . import (
     assist, combat, equip, fields, gate, hooks, lifecycle, player, sprint_fire, weapon_state, zer0,
 )
-from .names import ATTRIBUTE_MODIFIER, INPUT_ALLOWS_SPRINT, IS_TPS, PLAYER_TICK
+from .names import ATTRIBUTE_MODIFIER, IS_TPS, PLAYER_TICK
 from .state import S, cfg
 
 
@@ -21,7 +21,7 @@ def action_skid_tick(obj, args, ret, func):
     else:
         S.action_skid.update(pc)
     if S.action_skid.owner is None:
-        hooks.set_hook("action-skid-tick", False, PLAYER_TICK, Type.POST_UNCONDITIONAL, action_skid_tick)
+        hooks.remove("action-skid-tick")
 
 
 def schedule_action_skid_tick():
@@ -54,7 +54,7 @@ def begin_sprint(obj, args, ret, func):
 def close_accuracy_scope():
     S.sprint_depth = max(0, S.sprint_depth - 1)
     if S.sprint_depth == 0:
-        hooks.set_hook("accuracy-scope", False, ATTRIBUTE_MODIFIER, Type.PRE, accuracy_modifier)
+        hooks.remove("accuracy-scope")
 
 
 def began_sprint(obj, args, ret, func):
@@ -62,14 +62,7 @@ def began_sprint(obj, args, ret, func):
     if pc is None:
         return
     S.gate_sprinting = True
-    S.assist_airborne_hold = False
-    hooks.set_hook(
-        "assist-airborne-gate",
-        False,
-        INPUT_ALLOWS_SPRINT,
-        Type.PRE,
-        assist.airborne_gate,
-    )
+    assist.release_airborne_hold()
     close_accuracy_scope()
     if cfg.assist and fields.get_input(pc) is not None:
         # Pending intent is only needed while waiting to (re)enter sprint.
@@ -193,10 +186,10 @@ def input_sprint_exit_skid(pc, pawn, weapon, now):
 
 
 def ended_sprint(obj, args, ret, func):
-    S.precision.restore()
     pc = player.local_pc(obj)
     if pc is None:
         return
+    S.precision.restore()
 
     S.gate_sprinting = False
     if S.sprint_fire_entry_remaining:

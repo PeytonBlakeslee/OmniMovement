@@ -7,7 +7,7 @@ import time
 from unrealsdk.hooks import Block, Type
 
 from . import assist, fields, hooks, player, steady
-from .names import INPUT_ALLOWS_SPRINT, PLAYER_TICK
+from .names import PLAYER_TICK
 from .reversal import INSTANT, VANILLA
 from .state import S, cfg
 
@@ -30,13 +30,7 @@ def clear_center_transition(*, remove_hook=True):
     S.center_transition_speed = 0.0
     S.center_transition_started = 0.0
     if remove_hook:
-        hooks.set_hook(
-            "center-transition",
-            False,
-            PLAYER_TICK,
-            Type.POST_UNCONDITIONAL,
-            center_transition_tick,
-        )
+        hooks.remove("center-transition")
 
 
 def movement_world_direction(pc, fwd, side, length):
@@ -234,13 +228,13 @@ def center_transition_tick(obj, args, ret, func):
     pc = player.local_pc(obj)
     if pc is None or not S.active or S.deathtrap_skill_active or not fields.in_sprint(pc):
         clear_center_transition(remove_hook=False)
-        hooks.set_hook("center-transition", False, PLAYER_TICK, Type.POST_UNCONDITIONAL, center_transition_tick)
+        hooks.remove("center-transition")
         return
     pawn = fields.get_pawn(pc)
     pi = fields.get_input(pc)
     if pawn is None or pi is None:
         clear_center_transition(remove_hook=False)
-        hooks.set_hook("center-transition", False, PLAYER_TICK, Type.POST_UNCONDITIONAL, center_transition_tick)
+        hooks.remove("center-transition")
         return
 
     now = time.perf_counter()
@@ -252,7 +246,7 @@ def center_transition_tick(obj, args, ret, func):
     magnitude_sq = fwd * fwd + side * side
     if S.center_transition_origin is not None:
         if not update_event_reversal(pc, now, fwd, side, magnitude_sq):
-            hooks.set_hook("center-transition", False, PLAYER_TICK, Type.POST_UNCONDITIONAL, center_transition_tick)
+            hooks.remove("center-transition")
 
 
 def reversal_from_gate(fwd, side, magnitude_sq, now):
@@ -335,14 +329,7 @@ def allows(obj, args, ret, func):
         pc = player.pc_now()
         grounded = assist.assist_grounded(pc)
         if grounded:
-            S.assist_airborne_hold = False
-            hooks.set_hook(
-                "assist-airborne-gate",
-                False,
-                INPUT_ALLOWS_SPRINT,
-                Type.PRE,
-                assist.airborne_gate,
-            )
+            assist.release_airborne_hold()
         else:
             return Block, False
     # Use the raw movement axis that BL2 snapshots before its later input-context

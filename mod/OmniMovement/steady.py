@@ -60,13 +60,13 @@ def enter(pi, least):
         return
     if not S.any_direction.apply(least):
         logging.warning("omnimovement: sprinting keeps its per-frame check: " + str(S.any_direction.error))
-        hooks.set_hook("steady-end", False, END_SPRINT, Type.PRE, sprint_ending)
+        hooks.remove("steady-end")
         return
     pi.bCanSprint = True  # This frame was still judged by the original check
     S.tps_watch = None  # It did not include the game's answer about the stick
     S.steady = tuple(row for row in per_frame_hooks() if row[0] in S.hooks)
-    for tag, path, callback in S.steady:
-        hooks.set_hook(tag, False, path, Type.PRE, callback)
+    for tag, _, _ in S.steady:
+        hooks.remove(tag)
 
 
 def leave():
@@ -81,7 +81,7 @@ def leave():
             logging.warning("omnimovement: per-frame hook did not return: " + tag)
     if not S.any_direction.restore():
         logging.warning("omnimovement: direction check not restored: " + str(S.any_direction.error))
-    hooks.set_hook("steady-end", False, END_SPRINT, Type.PRE, sprint_ending)
+    hooks.remove("steady-end")
 
 
 def bl2_frame(pc, pi):

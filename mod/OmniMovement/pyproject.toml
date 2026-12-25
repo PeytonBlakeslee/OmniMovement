@@ -1,6 +1,6 @@
 [project]
 name = "omnimovement"
-version = "2.6.0"
+version = "2.6.1"
 authors = [{ name = "Peyton Blakeslee" }]
 description = "Sprint in any direction, keep sprinting while you shoot, and fine-tune how sprinting feels."
 readme = "README.md"

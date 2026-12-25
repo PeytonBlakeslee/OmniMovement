@@ -54,8 +54,8 @@ def sync_drop_sprint_hooks(enabled):
         if hooks.set_optional_hook("drop-sprint-pre", True, WEAPON_DROP, Type.PRE, drop_sprint_pre):
             return
     S.drop_sprint_scope = None
-    hooks.set_hook("drop-sprint-pre", False, WEAPON_DROP, Type.PRE, drop_sprint_pre)
-    hooks.set_hook("drop-sprint-post", False, WEAPON_DROP, Type.POST_UNCONDITIONAL, drop_sprint_post)
+    hooks.remove("drop-sprint-pre")
+    hooks.remove("drop-sprint-post")
 
 
 def equip_sprint_skid(pc):
@@ -217,8 +217,8 @@ def equip_sprint_veto(pc, pawn, pi, now, pending):
 
 
 def stop_equip_sprint_frames():
-    hooks.set_hook("equip-sprint-input", False, POST_PLAYER_INPUT, Type.POST, input_post)
-    hooks.set_hook("equip-sprint-tick", False, PLAYER_TICK, Type.POST_UNCONDITIONAL, tick)
+    hooks.remove("equip-sprint-input")
+    hooks.remove("equip-sprint-tick")
 
 
 def clear_equip_sprint_handoffs():
@@ -370,8 +370,7 @@ def tick(obj, args, ret, func):
 
 def stop_activation_input_frame():
     S.activation_input_frame = None
-    hooks.set_hook("activation-input-frame", False, INPUT_FRAME, Type.POST_UNCONDITIONAL,
-              activation_gamepad_frame)
+    hooks.remove("activation-input-frame")
 
 
 def activation_stick_aligned(native, physical):

@@ -56,25 +56,17 @@ def set_try_sprint(pi, value, *, allow_deathtrap=False):
 
 def stop_assist_recovery():
     S.assist_recovery_ready_frames = 0
-    hooks.set_hook(
-        "assist-recovery",
-        False,
-        PLAYER_TICK,
-        Type.POST_UNCONDITIONAL,
-        recovery_tick,
-    )
+    hooks.remove("assist-recovery")
+
+
+def release_airborne_hold():
+    S.assist_airborne_hold = False
+    hooks.remove("assist-airborne-gate")
 
 
 def clear_assist():
-    S.assist_airborne_hold = False
+    release_airborne_hold()
     S.assist_press_held = False
-    hooks.set_hook(
-        "assist-airborne-gate",
-        False,
-        INPUT_ALLOWS_SPRINT,
-        Type.PRE,
-        airborne_gate,
-    )
     stop_assist_recovery()
     pi = None if S.pi_ref is None else S.pi_ref()
     if pi is not None and S.try_sprint_written:
@@ -140,27 +132,13 @@ def hold_assist_through_airborne(pc):
 def airborne_gate(obj, args, ret, func):
     """Temporary vanilla-gate companion when Sprint Assist is used alone."""
     if not (S.active and cfg.assist and S.armed and S.assist_airborne_hold):
-        S.assist_airborne_hold = False
-        hooks.set_hook(
-            "assist-airborne-gate",
-            False,
-            INPUT_ALLOWS_SPRINT,
-            Type.PRE,
-            airborne_gate,
-        )
+        release_airborne_hold()
         return
 
     pc = player.pc_now()
     grounded = assist_grounded(pc)
     if grounded:
-        S.assist_airborne_hold = False
-        hooks.set_hook(
-            "assist-airborne-gate",
-            False,
-            INPUT_ALLOWS_SPRINT,
-            Type.PRE,
-            airborne_gate,
-        )
+        release_airborne_hold()
         return
     return Block, False
 
@@ -394,9 +372,7 @@ def crouch_changed(pc, pi):
     S.crouch_sprint_pause_until = time.perf_counter() + 0.22
     # A duck event suspends any earlier airborne request. Keep recovery watching
     # until the same crouch pause that blocks the request has elapsed.
-    S.assist_airborne_hold = False
-    hooks.set_hook("assist-airborne-gate", False, INPUT_ALLOWS_SPRINT,
-              Type.PRE, airborne_gate)
+    release_airborne_hold()
     crouching = assist_crouching(pc)
     if fields.in_sprint(pc):
         # EndSprint creates a native skid camera lurch. On a local crouch
@@ -573,14 +549,7 @@ def pressed(obj, args, ret, func):
     if not S.armed:
         if S.travel_pending:
             travel.stop_travel_recovery()
-        S.assist_airborne_hold = False
-        hooks.set_hook(
-            "assist-airborne-gate",
-            False,
-            INPUT_ALLOWS_SPRINT,
-            Type.PRE,
-            airborne_gate,
-        )
+        release_airborne_hold()
         # Explicit Walk is authoritative over every native pending sprint flag,
         # including bWantsToSprint created by an earlier airborne DoSprint.
         try:

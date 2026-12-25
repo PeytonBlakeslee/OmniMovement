@@ -72,8 +72,7 @@ def stop_travel_input_handoff():
                 S.travel_input.apply_pre(pi, False)
         except Exception as exc:
             logging.warning("omnimovement: travel input release failed: " + repr(exc))
-    hooks.set_hook("travel-input-handoff", False, INPUT_FRAME,
-              Type.POST_UNCONDITIONAL, input_frame)
+    hooks.remove("travel-input-handoff")
     if S.travel_input.synthetic:
         # Keep only the numeric owner/generation ledger. Do not resume writes
         # to an uncertain or retired PlayerInput during module shutdown.
@@ -280,13 +279,11 @@ def stop_travel_recovery():
     S.travel_modal_open = False
     S.travel_close_pending = False
     S.travel_close_ready_ticks = 0
-    hooks.set_hook("travel-walking-state", False, WALKING_PROCESS_MOVE,
-              Type.POST_UNCONDITIONAL, walking_process_move)
+    hooks.remove("travel-walking-state")
     S.travel_walk_hook_live = False
     if not (S.active and cfg.assist and S.travel_input.synthetic):
         stop_travel_input_handoff()
-    hooks.set_hook("travel-recovery", False, PLAYER_TICK,
-              Type.POST_UNCONDITIONAL, recovery_tick)
+    hooks.remove("travel-recovery")
 
 
 def local_travel_controller(obj):

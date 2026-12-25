@@ -28,20 +28,26 @@ def function_exists(path):
     return exists
 
 
-def set_hook(tag, enabled, path, kind, callback):
+def remove(tag):
+    """Use the path, stage and identifier recorded when this hook was installed."""
     current = S.hooks.get(tag)
-    if not enabled:
-        if current is not None:
-            try:
-                unrealsdk.hooks.remove_hook(current[0], current[1], current[2])
-                if unrealsdk.hooks.has_hook(*current):
-                    raise RuntimeError('hook remains registered')
-            except Exception as exc:
-                logging.warning('omnimovement: hook removal deferred ' + tag + ': ' + repr(exc))
-                return False
-            S.hooks.pop(tag, None)
-        return False
+    if current is None:
+        return
+    try:
+        unrealsdk.hooks.remove_hook(*current)
+        if unrealsdk.hooks.has_hook(*current):
+            raise RuntimeError('hook remains registered')
+    except Exception as exc:
+        logging.warning('omnimovement: hook removal deferred ' + tag + ': ' + repr(exc))
+        return
+    S.hooks.pop(tag, None)
 
+
+def set_hook(tag, enabled, path, kind, callback):
+    if not enabled:
+        remove(tag)
+        return False
+    current = S.hooks.get(tag)
     if current is not None:
         try:
             if unrealsdk.hooks.has_hook(*current):
@@ -106,8 +112,8 @@ def set_optional_hook(tag, enabled, path, kind, callback):
 
 
 def remove_all_hooks():
-    for tag, (path, kind, ident) in tuple(S.hooks.items()):
-        set_hook(tag, False, path, kind, None)
+    for tag in tuple(S.hooks):
+        remove(tag)
 
 
 def sync(rows, *, required=False):

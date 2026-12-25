@@ -25,7 +25,7 @@ def coyote_owner(pc):
             fields.get_pawn(pc)._get_address(), fields.get_world(pc)._get_address())
 
 
-def context(pc):
+def context(pc, *, closing_pause=False):
     """Fail closed outside the game's ordinary local on-foot jump path."""
     if not (coyote_enabled() and S.coyote_ready and pc is not None):
         return False
@@ -38,7 +38,8 @@ def context(pc):
             and not pc.bUpdating
             and player.basic_context(pc, pi=pi, pawn=pawn)
             and str(fields.get_context(pi)) == 'DefaultOnFoot'
-            and not S.travel_pending and not S.coyote_traveling and not S.crosshair_modal_open
+            and not S.travel_pending and not S.coyote_traveling
+            and (closing_pause or not S.crosshair_modal_open)
             and not S.deathtrap_skill_active
             and not fields.is_deleted(pawn) and not pawn.bIsLeaping and fields.get_vehicle(pawn) is None
             # SDK returns (bool, RemainingTime) for the optional out parameter.
@@ -57,9 +58,9 @@ def context(pc):
         return False
 
 
-def seed(pc):
+def seed(pc, *, closing_pause=False):
     S.coyote.invalidate()
-    if context(pc) and int(fields.get_physics(fields.get_pawn(pc))) == 1:
+    if context(pc, closing_pause=closing_pause) and int(fields.get_physics(fields.get_pawn(pc))) == 1:
         S.coyote.ground(coyote_owner(pc))
 
 
@@ -158,7 +159,7 @@ def jump_input(obj, args, ret, func):
             pawn.DoJump(bool(pc.bUpdating))
         finally:
             S.coyote_attempt = None
-            hooks.set_hook('coyote-can-jump', False, BASE_CAN_JUMP, Type.PRE, can_jump)
+            hooks.remove('coyote-can-jump')
             S.coyote.invalidate()
     except Exception:
         S.coyote.invalidate()
@@ -187,6 +188,17 @@ def invalid_pawn(obj, args, ret, func):
 def invalid_controller(obj, args, ret, func):
     if player.local_pc(obj) is not None:
         S.coyote.invalidate()
+
+
+def pause_changed(obj, args, ret, func):
+    pc = player.local_pc(obj)
+    if pc is None:
+        return
+    if args.bIsOpen:
+        S.coyote.invalidate()
+    else:
+        # The separate reticle callback may still have the previous menu state.
+        seed(pc, closing_pause=True)
 
 
 def possessed(obj, args, ret, func):
@@ -219,7 +231,7 @@ def sync_coyote_hooks():
         ('coyote-unpossess', 'WillowGame.WillowPlayerController:UnPossess', Type.PRE, invalid_controller),
         ('coyote-possess', 'WillowGame.WillowPlayerController:Possess', Type.POST, possessed),
         ('coyote-modal', CROSSHAIR_MODAL_OPENING, Type.PRE, invalid_controller),
-        ('coyote-pause', CROSSHAIR_PAUSE_STATE, Type.PRE, invalid_controller),
+        ('coyote-pause', CROSSHAIR_PAUSE_STATE, Type.POST_UNCONDITIONAL, pause_changed),
         ('coyote-skill-ended', ACTION_SKILL_ENDED, Type.PRE, skill_ending),
     )
     S.coyote_ready = enabled and all(hooks.function_exists(p) for p in (
@@ -231,8 +243,8 @@ def sync_coyote_hooks():
             S.coyote_ready = False
     if not S.coyote_ready:
         S.coyote.invalidate()
-        for tag, path, kind, callback in specs:
-            hooks.set_hook(tag, False, path, kind, callback)
+        for tag, *_ in specs:
+            hooks.remove(tag)
         if enabled and not S.coyote_failure_logged:
             logging.warning('omnimovement: required coyote hooks unavailable; vanilla jumping retained')
             S.coyote_failure_logged = True

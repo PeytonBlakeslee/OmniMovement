@@ -284,10 +284,8 @@ def stop_offhand_crosshair_retry():
     S.offhand_crosshair_retry = None
     S.offhand_associated_widget = None
     S.offhand_native_updates.clear()
-    hooks.set_hook("offhand-crosshair-update", False, CROSSHAIR_UPDATE, Type.POST,
-              offhand_crosshair_update)
-    hooks.set_hook("offhand-crosshair-retry", False, PLAYER_TICK, Type.POST_UNCONDITIONAL,
-              offhand_crosshair_tick)
+    hooks.remove("offhand-crosshair-update")
+    hooks.remove("offhand-crosshair-retry")
 
 
 def schedule_offhand_crosshair(pc, *, pending_draw=False):
@@ -602,20 +600,8 @@ def stop_crosshair_resync():
     S.crosshair_resync_truthful_cache = False
     S.crosshair_resync_force_tick = False
     S.crosshair_resync_native_widget_address = 0
-    hooks.set_hook(
-        "crosshair-resync-update",
-        False,
-        CROSSHAIR_UPDATE,
-        Type.POST_UNCONDITIONAL,
-        resync_update,
-    )
-    hooks.set_hook(
-        "crosshair-resync-tick",
-        False,
-        PLAYER_TICK,
-        Type.POST_UNCONDITIONAL,
-        resync_tick,
-    )
+    hooks.remove("crosshair-resync-update")
+    hooks.remove("crosshair-resync-tick")
 
 
 def schedule_crosshair_resync(
@@ -690,30 +676,8 @@ def schedule_crosshair_resync(
     ):
         S.crosshair_resync_last_request = request
 
-    if S.crosshair_resync_force_tick:
-        hooks.set_hook(
-            "crosshair-resync-update",
-            False,
-            CROSSHAIR_UPDATE,
-            Type.POST_UNCONDITIONAL,
-            resync_update,
-        )
-        hooks.set_hook(
-            "crosshair-resync-tick",
-            True,
-            PLAYER_TICK,
-            Type.POST_UNCONDITIONAL,
-            resync_tick,
-        )
-        return
-
-    hooks.set_optional_hook(
-        "crosshair-resync-update",
-        True,
-        CROSSHAIR_UPDATE,
-        Type.POST_UNCONDITIONAL,
-        resync_update,
-    )
+    hooks.set_optional_hook("crosshair-resync-update", not S.crosshair_resync_force_tick,
+                            CROSSHAIR_UPDATE, Type.POST_UNCONDITIONAL, resync_update)
     # Registration alone does not prove that the live HUD invokes this hook.
     hooks.set_hook("crosshair-resync-tick", True, PLAYER_TICK,
               Type.POST_UNCONDITIONAL, resync_tick)
@@ -776,8 +740,7 @@ def resync_tick(obj, args, ret, func):
         S.crosshair_resync_missed_updates += 1
         if S.crosshair_resync_missed_updates < 3:
             return
-        hooks.set_hook("crosshair-resync-update", False, CROSSHAIR_UPDATE,
-                  Type.POST_UNCONDITIONAL, resync_update)
+        hooks.remove("crosshair-resync-update")
         if "crosshair-resync-update" in S.hooks:
             # A failed removal must not leave two writers active.
             S.crosshair_resync_attempts -= 1
@@ -1052,44 +1015,15 @@ def sync_crosshair_hooks(pc=None):
     # These are rare transition events, not frame callbacks. Native/GFx can hide
     # the clips during pause and airborne transitions without ending sprint, so
     # explicitly reacquire the reticle at those boundaries.
-    hooks.set_optional_hook(
-        "crosshair-pause-state", modal_hooks, CROSSHAIR_PAUSE_STATE, Type.POST_UNCONDITIONAL, pause_state_post
-    )
-    hooks.set_optional_hook(
-        "crosshair-crouch",
-        sprinting,
-        CROSSHAIR_CROUCH,
-        Type.POST_UNCONDITIONAL,
-        crouch_transition,
-    )
-    hooks.set_optional_hook(
-        "crosshair-uncrouch",
-        sprinting,
-        CROSSHAIR_UNCROUCH,
-        Type.POST_UNCONDITIONAL,
-        crouch_transition,
-    )
-    hooks.set_optional_hook(
-        "crosshair-associate",
-        sprinting,
-        CROSSHAIR_ASSOCIATE,
-        Type.POST_UNCONDITIONAL,
-        associate_post,
-    )
-    hooks.set_optional_hook(
-        "crosshair-falling",
-        sprinting,
-        CROSSHAIR_FALLING,
-        Type.POST_UNCONDITIONAL,
-        resync_pawn,
-    )
-    hooks.set_optional_hook(
-        "crosshair-landed",
-        sprinting,
-        CROSSHAIR_LANDED,
-        Type.POST_UNCONDITIONAL,
-        resync_pawn,
-    )
+    post = Type.POST_UNCONDITIONAL
+    hooks.sync((
+        ("crosshair-pause-state", modal_hooks, CROSSHAIR_PAUSE_STATE, post, pause_state_post),
+        ("crosshair-crouch", sprinting, CROSSHAIR_CROUCH, post, crouch_transition),
+        ("crosshair-uncrouch", sprinting, CROSSHAIR_UNCROUCH, post, crouch_transition),
+        ("crosshair-associate", sprinting, CROSSHAIR_ASSOCIATE, post, associate_post),
+        ("crosshair-falling", sprinting, CROSSHAIR_FALLING, post, resync_pawn),
+        ("crosshair-landed", sprinting, CROSSHAIR_LANDED, post, resync_pawn),
+    ))
 
     if not sprinting:
         # Pause/unpause can transiently clear bInSprintState for a single input
@@ -1103,20 +1037,8 @@ def sync_crosshair_hooks(pc=None):
         )
         if not preserve_pause_repair:
             stop_crosshair_resync()
-        hooks.set_hook(
-            "crosshair-vis",
-            False,
-            CROSSHAIR_VISIBILITY,
-            Type.PRE,
-            visibility_pre,
-        )
-        hooks.set_hook(
-            "crosshair-tick",
-            False,
-            PLAYER_TICK,
-            Type.POST_UNCONDITIONAL,
-            tick_fallback,
-        )
+        hooks.remove("crosshair-vis")
+        hooks.remove("crosshair-tick")
         release_crosshair_visibility()
         return
 
@@ -1130,13 +1052,7 @@ def sync_crosshair_hooks(pc=None):
         Type.PRE,
         visibility_pre,
     ):
-        hooks.set_hook(
-            "crosshair-tick",
-            False,
-            PLAYER_TICK,
-            Type.POST_UNCONDITIONAL,
-            tick_fallback,
-        )
+        hooks.remove("crosshair-tick")
         if not ensure_crosshair_visible(pc) and S.crosshair_resync_ticks <= 0:
             schedule_crosshair_resync(pc, defer_first=True, max_attempts=240)
         schedule_offhand_crosshair(pc)
@@ -1145,13 +1061,7 @@ def sync_crosshair_hooks(pc=None):
     # Extremely conservative compatibility fallback for an SDK/game build where
     # the reflected setter is absent. Current builds expose
     # SetCrosshairVisibility and should never take this path.
-    hooks.set_hook(
-        "crosshair-vis",
-        False,
-        CROSSHAIR_VISIBILITY,
-        Type.PRE,
-        visibility_pre,
-    )
+    hooks.remove("crosshair-vis")
     hooks.set_hook(
         "crosshair-tick",
         True,

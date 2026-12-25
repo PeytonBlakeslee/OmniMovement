@@ -10,7 +10,7 @@ from . import (
     assist, combat, coyote_jump, crosshair, equip, gate, hooks, options, player, skills, sprint,
     sprint_fire, steady, tps, tps_fire, tps_sprint, travel, weapon_state, zer0)
 from .names import (
-    ACTION_SKILL_ENDED, ACTION_SKILL_STARTED, ADD_VELOCITY, ATTRIBUTE_MODIFIER, BEGIN_SPRINT,
+    ACTION_SKILL_ENDED, ACTION_SKILL_STARTED, ADD_VELOCITY, BEGIN_SPRINT,
     CAN_SPRINT, CONTINUE, CROSSHAIR_LANDED, CROSSHAIR_UNCROUCH, CROSSHAIR_VISIBILITY, DO_SPRINT,
     DUCK_PRESSED, DUCK_RELEASED, END_SPRINT, FAST_TRAVEL_LOADED, FAST_TRAVEL_REQUEST, INIT_ACCURACY,
     INPUT_ALLOWS_SPRINT, IS_TPS, MELEE_DISPATCH, NOTIFY_LOADED_WORLD, POSE_RELOAD_BEGIN,
@@ -191,7 +191,7 @@ def sync_bl2_hooks():
     ends = hooks.set_optional_hook("pose-reload-end", hip, POSE_RELOAD_END, POST, sprint_fire.pose_reload_end)
     if not hooks.set_optional_hook("pose-reload-begin", hip and ends, POSE_RELOAD_BEGIN, POST,
                                    sprint_fire.pose_reload_begin):
-        hooks.set_optional_hook("pose-reload-end", False, POSE_RELOAD_END, POST, sprint_fire.pose_reload_end)
+        hooks.remove("pose-reload-end")
         S.pose_reload_addresses.clear()
         sprint_fire.stop_pose_reload_retry()
     hooks.sync((
@@ -238,7 +238,7 @@ def sync_bl2_hooks():
     if not cfg.assist:
         assist.clear_assist()
     if not cfg.baseline:
-        hooks.set_hook("accuracy-scope", False, ATTRIBUTE_MODIFIER, PRE, sprint.accuracy_modifier)
+        hooks.remove("accuracy-scope")
         sprint.restore_baseline()
     sync_sprint_hooks()
 
